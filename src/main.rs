@@ -111,7 +111,7 @@ fn environment_variables(shell: &str) -> Result<(), AppError> {
     match shell {
         "fish" => fish_environment_variables(),
         _ => Err(AppError::UnknownShell {
-            shellName: shell.to_owned(),
+            shell_name: shell.to_owned(),
         }),
     }
 }

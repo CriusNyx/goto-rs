@@ -8,7 +8,7 @@ pub enum AppError {
     FailedToWriteConfigFile,
     FailedToGetConfigDirectory,
     FailedToWriteOutputFile,
-    UnknownShell { shellName: String },
+    UnknownShell { shell_name: String },
     UndefinedPath,
     CouldNotGetCurrentDirectory,
 }
@@ -22,7 +22,7 @@ impl AppError {
             AppError::FailedToWriteConfigFile => "Failed to write config file".to_string(),
             AppError::FailedToGetConfigDirectory => "Failed to get config directory".to_string(),
             AppError::FailedToWriteOutputFile => "Failed to write output file".to_string(),
-            AppError::UnknownShell { shellName } => format!("Unknown shell {}", shellName.bold()),
+            AppError::UnknownShell { shell_name } => format!("Unknown shell {}", shell_name.bold()),
             AppError::UndefinedPath => "No path provided".to_string(),
             AppError::CouldNotGetCurrentDirectory => {
                 "Could not get the current directory".to_string()
