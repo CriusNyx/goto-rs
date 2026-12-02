@@ -1,10 +1,11 @@
-use crate::config::Config;
+use crate::{config::Config, error::AppError};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use regex::regex;
 use std::{env, fs};
 
 mod config;
+mod error;
 
 const OUTPUT_FILE_PATH: &str = "/tmp/goto.output";
 
@@ -47,33 +48,42 @@ enum CLISubcommand {
 }
 
 fn main() {
-    write_output("");
+    let result = main_with_error();
+    if let Err(err) = result {
+        println!("{}", err.format_error().red());
+    }
+}
+
+fn main_with_error() -> Result<(), AppError> {
+    write_output("")?;
 
     let cli = CLI::parse();
 
     if let Some(vars) = cli.environment_variables {
-        environment_variables(&vars);
-        return;
+        environment_variables(&vars)?;
+        return Ok(());
     }
     if let Some(comp) = cli.completions {
-        completions(&comp);
-        return;
+        completions(&comp)?;
+        return Ok(());
     }
 
     if let Some(subcommand) = cli.subcommand {
         match subcommand {
-            CLISubcommand::List => list(),
-            CLISubcommand::Add { name, path } => add(&name, &path, cli.mock),
-            CLISubcommand::Remove { name } => remove(&name),
-        }
+            CLISubcommand::List => list()?,
+            CLISubcommand::Add { name, path } => add(&name, &path, cli.mock)?,
+            CLISubcommand::Remove { name } => remove(&name)?,
+        };
+        return Ok(());
     } else if let Some(path) = cli.path {
-        resolve(&path, cli.mock);
+        resolve(&path, cli.mock)?;
+        return Ok(());
     } else {
-        println!("{}", "Path must be defined".red().bold());
+        return Err(AppError::UndefinedPath);
     }
 }
 
-fn resolve(path: &str, mock: bool) {
+fn resolve(path: &str, mock: bool) -> Result<(), AppError> {
     let mut start: String = path.to_string();
     let mut rest: String = "".to_string();
 
@@ -83,54 +93,60 @@ fn resolve(path: &str, mock: bool) {
         rest = values[2].to_string();
     }
 
-    let mut config = Config::force_borrow();
-    if let Some(result) = config.get_directory_for_key(&start) {
-        let result = config::join_paths(&[&result, &rest]).unwrap();
+    let mut config = Config::borrow()?;
+    if let Some(result) = config.get_directory_for_key(&start)? {
+        let result = config::join_paths(&[&result, &rest])?;
         println!("{result}");
         if !mock {
-            write_output(&result);
+            write_output(&result)?;
         }
     } else {
         let error = format!("Could not find {} in the goto table", start.bold());
         println!("{}", error.red());
     }
+    Ok(())
 }
 
-fn environment_variables(shell: &str) {
+fn environment_variables(shell: &str) -> Result<(), AppError> {
     match shell {
         "fish" => fish_environment_variables(),
-        _ => panic!("Not a known shell {shell}"),
+        _ => Err(AppError::UnknownShell {
+            shellName: shell.to_owned(),
+        }),
     }
 }
 
-fn fish_environment_variables() {
-    let mut config = Config::force_borrow();
-    let entires = config.list();
+fn fish_environment_variables() -> Result<(), AppError> {
+    let mut config = Config::borrow()?;
+    let entires = config.list()?;
     entires.iter().for_each(|entry| {
         println!("set -gx {} \"{}\"", entry.key.to_uppercase(), entry.path);
     });
+    Ok(())
 }
 
-fn completions(shell: &str) {
+fn completions(shell: &str) -> Result<(), AppError> {
     match shell {
-        "fish" => fish_completions(),
+        "fish" => fish_completions()?,
         _ => panic!("Not a known shell {shell}"),
     }
+    Ok(())
 }
 
-fn fish_completions() {
-    let mut config = Config::force_borrow();
+fn fish_completions() -> Result<(), AppError> {
+    let mut config = Config::borrow()?;
     let keys = config
-        .list()
+        .list()?
         .iter()
         .map(|x| x.key.to_owned())
         .collect::<Vec<_>>();
     println!("add remove list {}", keys.join(" "));
+    Ok(())
 }
 
-fn list() {
-    let mut config = Config::force_borrow();
-    let list = config.list();
+fn list() -> Result<(), AppError> {
+    let mut config = Config::borrow()?;
+    let list = config.list()?;
     let width = list.iter().map(|x| x.key.len()).max().unwrap_or_default() + 1;
     list.iter().for_each(|item| {
         println!(
@@ -140,41 +156,51 @@ fn list() {
             width = width
         );
     });
+    Ok(())
 }
 
-fn add(name: &Option<String>, value: &Option<String>, mock: bool) {
-    let value = value.to_owned().unwrap_or_else(|| {
-        env::current_dir()
-            .expect("Could not get current directory")
-            .into_string()
-            .expect("Could not get pwd as string")
-    });
-    let name = name.to_owned().unwrap_or_else(|| {
-        env::current_dir()
-            .expect("Could not get current directory")
-            .file_name()
-            .expect("Could not get current directory name")
-            .to_str()
-            .map(str::to_owned)
-            .expect("Could not get current directory as rust string")
-    });
+fn add(name: &Option<String>, value: &Option<String>, mock: bool) -> Result<(), AppError> {
+    let value = value.to_owned().map_or_else(
+        || {
+            Ok(env::current_dir()
+                .map_err(|_| AppError::CouldNotGetCurrentDirectory)?
+                .into_string()
+                .map_err(|_| AppError::CouldNotGetCurrentDirectory)?)
+        },
+        Ok,
+    )?;
+    let name = name.to_owned().map_or_else(
+        || {
+            Ok(env::current_dir()
+                .map_err(|_| AppError::CouldNotGetCurrentDirectory)?
+                .file_name()
+                .ok_or_else(|| AppError::CouldNotGetCurrentDirectory)?
+                .to_str()
+                .ok_or_else(|| AppError::CouldNotGetCurrentDirectory)?
+                .to_owned())
+        },
+        Ok,
+    )?;
 
     if mock {
         println!("Add \"{name}\" \"{value}\" to the goto table.");
+        return Ok(());
     } else {
-        let mut config = Config::force_borrow();
+        let mut config = Config::borrow()?;
 
-        config.set_directory_for_key(&name, &value);
-        config.save();
+        config.set_directory_for_key(&name, &value)?;
+        config.save()?;
+        return Ok(());
     }
 }
 
-fn remove(name: &String) {
-    let mut config = Config::force_borrow();
-    config.remove_directory_for_key(name);
-    config.save();
+fn remove(name: &String) -> Result<(), AppError> {
+    let mut config = Config::borrow()?;
+    config.remove_directory_for_key(name)?;
+    config.save()?;
+    Ok(())
 }
 
-fn write_output(value: &str) {
-    fs::write(OUTPUT_FILE_PATH, value).expect("Could not write to the output file.");
+fn write_output(value: &str) -> Result<(), AppError> {
+    fs::write(OUTPUT_FILE_PATH, value).map_err(|_| AppError::FailedToWriteOutputFile)
 }

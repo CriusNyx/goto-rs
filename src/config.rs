@@ -6,9 +6,11 @@ use std::{
     sync::{LazyLock, Mutex, MutexGuard},
 };
 
+use crate::error::AppError;
+
 const CONFIG_FILE_NAME: &str = ".gotoConfig.json";
 
-static GLOBAL_CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| Config::new().into());
+static GLOBAL_CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| Config::new().unwrap().into());
 
 #[derive(Constructor, Clone)]
 pub struct ConfigValue {
@@ -21,46 +23,44 @@ pub struct Config {
     pub value: Value,
 }
 
-pub fn join_paths(vals: &[&str]) -> Option<String> {
+pub fn join_paths(vals: &[&str]) -> Result<String, AppError> {
     vals.iter()
         .fold(PathBuf::new(), |acc, el| acc.join(el))
         .to_str()
         .map(str::to_owned)
+        .ok_or_else(|| AppError::FailedToJoinPaths)
 }
 
 impl Config {
-    pub fn try_borrow<'a>() -> Option<MutexGuard<'a, Config>> {
-        GLOBAL_CONFIG.try_lock().ok()
+    pub fn borrow<'a>() -> Result<MutexGuard<'a, Config>, AppError> {
+        GLOBAL_CONFIG
+            .try_lock()
+            .map_err(|_| AppError::FailedToReadConfigFile)
     }
 
-    pub fn force_borrow<'a>() -> MutexGuard<'a, Config> {
-        Config::try_borrow().expect("Could not open config")
+    fn new() -> Result<Config, AppError> {
+        Ok(Config {
+            value: Config::open_config_file()?,
+        })
     }
 
-    fn new() -> Config {
-        Config {
-            value: Config::open_config_file(),
-        }
-    }
-
-    fn get_config_folder() -> String {
+    fn get_config_folder() -> Result<String, AppError> {
         if let Ok(value) = env::var("XDG_CONFIG_HOME") {
-            return value;
+            return Ok(value);
         }
 
         let home_dir = env::var("HOME").unwrap_or("".to_string());
 
-        join_paths(&[&home_dir, ".config"]).expect("Could not find config directory.")
+        join_paths(&[&home_dir, ".config"])
     }
 
-    fn get_config_file_path() -> String {
-        join_paths(&[&Config::get_config_folder(), CONFIG_FILE_NAME])
-            .expect("Could not find config file.")
+    fn get_config_file_path() -> Result<String, AppError> {
+        join_paths(&[&Config::get_config_folder()?, CONFIG_FILE_NAME])
     }
 
-    fn open_config_file() -> Value {
-        let path = Config::get_config_file_path();
-        let json = fs::read_to_string(path).expect("Could not read config file.");
+    fn open_config_file() -> Result<Value, AppError> {
+        let path = Config::get_config_file_path()?;
+        let json = fs::read_to_string(path).map_err(|_| AppError::FailedToReadConfigFile)?;
         fn empty_config() -> Value {
             Value::Object(Map::new())
         }
@@ -68,51 +68,57 @@ impl Config {
         if !value.is_object() {
             value = empty_config()
         }
-        value
+        Ok(value)
     }
 
-    pub fn save(&self) {
-        let path = Config::get_config_file_path();
-        let json = serde_json::to_string(&self.value).expect("Could not serialize config.");
-        fs::write(path, json).expect("Could not write to config file.");
+    pub fn save(&self) -> Result<(), AppError> {
+        let path = Config::get_config_file_path()?;
+        let json =
+            serde_json::to_string(&self.value).map_err(|_| AppError::FailedToSerializeConfig)?;
+        fs::write(path, json).map_err(|_| AppError::FailedToWriteConfigFile)?;
+        Ok(())
     }
 
-    fn get_directories_mut<'a>(&'a mut self) -> &'a mut Value {
+    fn get_directories_mut<'a>(&'a mut self) -> Result<&'a mut Value, AppError> {
         self.value
             .get_or_insert_with_mut("directories")
-            .expect("Could not get directories")
+            .ok_or_else(|| AppError::FailedToGetConfigDirectory)
     }
 
-    fn get_directories_map_mut<'a>(&'a mut self) -> &'a mut Map<String, Value> {
-        self.get_directories_mut()
+    fn get_directories_map_mut<'a>(&'a mut self) -> Result<&'a mut Map<String, Value>, AppError> {
+        self.get_directories_mut()?
             .as_object_mut()
-            .expect("Could not get directories")
+            .ok_or_else(|| AppError::FailedToGetConfigDirectory)
     }
 
-    pub fn get_directory_for_key(&mut self, key: &str) -> Option<String> {
-        let obj = self.get_directories_map_mut();
-        let val = obj.get(key)?;
-        val.as_str().map(str::to_owned)
+    pub fn get_directory_for_key(&mut self, key: &str) -> Result<Option<String>, AppError> {
+        let obj = self.get_directories_map_mut()?;
+
+        Ok(obj
+            .get(key)
+            .map(|val| val.as_str().unwrap_or_default().to_owned()))
     }
 
-    pub fn set_directory_for_key(&mut self, key: &str, value: &str) {
-        let directories = self.get_directories_map_mut();
+    pub fn set_directory_for_key(&mut self, key: &str, value: &str) -> Result<(), AppError> {
+        let directories = self.get_directories_map_mut()?;
         directories.insert(key.to_owned(), value.to_owned().into());
+        Ok(())
     }
 
-    pub fn remove_directory_for_key(&mut self, key: &str) {
-        let directories = self.get_directories_map_mut();
+    pub fn remove_directory_for_key(&mut self, key: &str) -> Result<(), AppError> {
+        let directories = self.get_directories_map_mut()?;
         directories.remove(key);
+        Ok(())
     }
 
-    pub fn list(&mut self) -> Vec<ConfigValue> {
-        let directories = self.get_directories_map_mut();
-        directories
+    pub fn list(&mut self) -> Result<Vec<ConfigValue>, AppError> {
+        let directories = self.get_directories_map_mut()?;
+        Ok(directories
             .iter()
             .map(|(key, value)| {
                 ConfigValue::new(key.clone(), value.as_str().unwrap_or_default().to_owned())
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>())
     }
 }
 

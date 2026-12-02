@@ -1,0 +1,32 @@
+use colored::Colorize;
+
+#[derive(Debug)]
+pub enum AppError {
+    FailedToJoinPaths,
+    FailedToSerializeConfig,
+    FailedToReadConfigFile,
+    FailedToWriteConfigFile,
+    FailedToGetConfigDirectory,
+    FailedToWriteOutputFile,
+    UnknownShell { shellName: String },
+    UndefinedPath,
+    CouldNotGetCurrentDirectory,
+}
+
+impl AppError {
+    pub fn format_error(&self) -> String {
+        match self {
+            AppError::FailedToJoinPaths => "Failed to join paths".to_string(),
+            AppError::FailedToSerializeConfig => "Failed to serialize config".to_string(),
+            AppError::FailedToReadConfigFile => "Failed to read config file".to_string(),
+            AppError::FailedToWriteConfigFile => "Failed to write config file".to_string(),
+            AppError::FailedToGetConfigDirectory => "Failed to get config directory".to_string(),
+            AppError::FailedToWriteOutputFile => "Failed to write output file".to_string(),
+            AppError::UnknownShell { shellName } => format!("Unknown shell {}", shellName.bold()),
+            AppError::UndefinedPath => "No path provided".to_string(),
+            AppError::CouldNotGetCurrentDirectory => {
+                "Could not get the current directory".to_string()
+            }
+        }
+    }
+}
