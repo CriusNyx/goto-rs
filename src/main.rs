@@ -101,8 +101,7 @@ fn resolve(path: &str, mock: bool) -> Result<(), AppError> {
             write_output(&result)?;
         }
     } else {
-        let error = format!("Could not find {} in the goto table", start.bold());
-        println!("{}", error.red());
+        return Err(AppError::CouldNotFindPathInGotoTable { path: start });
     }
     Ok(())
 }

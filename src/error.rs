@@ -11,6 +11,7 @@ pub enum AppError {
     UnknownShell { shell_name: String },
     UndefinedPath,
     CouldNotGetCurrentDirectory,
+    CouldNotFindPathInGotoTable { path: String },
 }
 
 impl AppError {
@@ -26,6 +27,9 @@ impl AppError {
             AppError::UndefinedPath => "No path provided".to_string(),
             AppError::CouldNotGetCurrentDirectory => {
                 "Could not get the current directory".to_string()
+            }
+            AppError::CouldNotFindPathInGotoTable { path } => {
+                format!("Could not find path {} in the goto table", path.bold())
             }
         }
     }
