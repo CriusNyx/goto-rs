@@ -1,0 +1,4 @@
+#!/bin/sh
+
+cargo build -r
+sudo install target/release/goto-rs /usr/bin
