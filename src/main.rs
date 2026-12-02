@@ -47,11 +47,13 @@ enum CLISubcommand {
     List,
 }
 
-fn main() {
+fn main() -> Result<(), ()> {
     let result = main_with_error();
     if let Err(err) = result {
         println!("{}", err.format_error().red());
+        return Err(());
     }
+    Ok(())
 }
 
 fn main_with_error() -> Result<(), AppError> {
