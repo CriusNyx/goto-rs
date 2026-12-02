@@ -2,7 +2,7 @@ use crate::{config::Config, error::AppError};
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use regex::regex;
-use std::{env, fs};
+use std::{env, fs, process::exit};
 
 mod config;
 mod error;
@@ -47,13 +47,12 @@ enum CLISubcommand {
     List,
 }
 
-fn main() -> Result<(), ()> {
+fn main() {
     let result = main_with_error();
     if let Err(err) = result {
         println!("{}", err.format_error().red());
-        return Err(());
+        exit(1);
     }
-    Ok(())
 }
 
 fn main_with_error() -> Result<(), AppError> {
