@@ -35,59 +35,6 @@ impl dyn Environment {
     }
 }
 
-// #[derive(Constructor)]
-// pub struct AppStorage {
-//     environment: Box<dyn Environment>,
-// }
-
-// impl AppStorage {
-//     fn get_config_folder(&self) -> Result<String, AppError> {
-//         if let Ok(value) = self.environment.var("XDG_CONFIG_HOME") {
-//             return Ok(value);
-//         }
-
-//         let home_dir = self.environment.var("HOME").unwrap_or("".to_string());
-
-//         join_paths(&[&home_dir, ".config"])
-//     }
-
-//     fn get_config_file_path(&self) -> Result<String, AppError> {
-//         join_paths(&[&self.get_config_folder()?, CONFIG_FILE_NAME])
-//     }
-// }
-
-// pub struct TestStorage {
-//     config: RefCell<String>,
-//     output: RefCell<String>,
-// }
-
-// impl TestStorage {
-//     #[cfg(test)]
-//     pub fn new(config: &str) -> Rc<TestStorage> {
-//         TestStorage {
-//             config: config.to_owned().into(),
-//             output: "".to_owned().into(),
-//         }
-//         .into()
-//     }
-// }
-
-// impl Storage for Rc<TestStorage> {
-//     fn read_config_file(&self) -> Result<String, AppError> {
-//         Ok(self.config.borrow().to_owned())
-//     }
-
-//     fn write_config_file(&self, value: &str) -> Result<(), AppError> {
-//         self.config.replace(value.to_owned());
-//         Ok(())
-//     }
-
-//     fn write_output_file(&self, value: &str) -> Result<(), AppError> {
-//         self.output.replace(value.to_owned());
-//         Ok(())
-//     }
-// }
-
 pub trait Environment {
     fn var(&self, key: &str) -> Result<String, AppError>;
     fn current_dir(&self) -> Result<String, AppError>;
