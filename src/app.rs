@@ -5,32 +5,26 @@ use std::{cell::RefCell, path::Path, rc::Rc};
 use crate::{
     cli::{CLI, CLISubcommand},
     config::Config,
-    environment::Environment,
+    environment::{Environment, join_paths},
     error::AppError,
-    storage::{Storage, join_paths},
 };
 
 pub struct App {
-    pub storage: Box<dyn Storage>,
     pub environment: Box<dyn Environment>,
     pub config: RefCell<Config>,
 }
 
 impl App {
-    pub fn new(
-        storage: Box<dyn Storage>,
-        environment: Box<dyn Environment>,
-    ) -> Result<Rc<App>, AppError> {
-        let config = storage.parse_config_file_or_create_empty();
+    pub fn new(environment: Box<dyn Environment>) -> Result<Rc<App>, AppError> {
+        let config = environment.parse_config_file_or_create_empty();
         Ok(Rc::new_cyclic(|app| App {
-            storage,
             environment,
             config: RefCell::new(Config::new(app.clone(), config)),
         }))
     }
 
     pub fn run(&self, cli: CLI) -> Result<(), AppError> {
-        self.storage.write_output_file("")?;
+        self.environment.write_output_file("")?;
 
         if let Some(vars) = cli.environment_variables {
             self.environment_variables(&vars)?;
@@ -71,7 +65,7 @@ impl App {
             let result = join_paths(&[&result, &rest])?;
             println!("{result}");
             if !mock {
-                self.storage.write_output_file(&result)?;
+                self.environment.write_output_file(&result)?;
             }
         } else {
             return Err(AppError::CouldNotFindPathInGotoTable { path: start });
