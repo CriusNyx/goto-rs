@@ -1,16 +1,8 @@
 use derive_more::Constructor;
 use serde_json::{Map, Value};
-use std::{
-    env, fs,
-    path::PathBuf,
-    sync::{LazyLock, Mutex, MutexGuard},
-};
+use std::rc::Weak;
 
-use crate::error::AppError;
-
-const CONFIG_FILE_NAME: &str = ".gotoConfig.json";
-
-static GLOBAL_CONFIG: LazyLock<Mutex<Config>> = LazyLock::new(|| Config::new().unwrap().into());
+use crate::{app::App, error::AppError};
 
 #[derive(Constructor, Clone)]
 pub struct ConfigValue {
@@ -20,63 +12,23 @@ pub struct ConfigValue {
 
 #[derive(Debug)]
 pub struct Config {
+    pub app: Weak<App>,
     pub value: Value,
 }
 
-pub fn join_paths(vals: &[&str]) -> Result<String, AppError> {
-    vals.iter()
-        .fold(PathBuf::new(), |acc, el| acc.join(el))
-        .to_str()
-        .map(str::to_owned)
-        .ok_or_else(|| AppError::FailedToJoinPaths)
-}
-
 impl Config {
-    pub fn borrow<'a>() -> Result<MutexGuard<'a, Config>, AppError> {
-        GLOBAL_CONFIG
-            .try_lock()
-            .map_err(|_| AppError::FailedToReadConfigFile)
-    }
-
-    fn new() -> Result<Config, AppError> {
-        Ok(Config {
-            value: Config::open_config_file()?,
-        })
-    }
-
-    fn get_config_folder() -> Result<String, AppError> {
-        if let Ok(value) = env::var("XDG_CONFIG_HOME") {
-            return Ok(value);
-        }
-
-        let home_dir = env::var("HOME").unwrap_or("".to_string());
-
-        join_paths(&[&home_dir, ".config"])
-    }
-
-    fn get_config_file_path() -> Result<String, AppError> {
-        join_paths(&[&Config::get_config_folder()?, CONFIG_FILE_NAME])
-    }
-
-    fn open_config_file() -> Result<Value, AppError> {
-        let path = Config::get_config_file_path()?;
-        let json = fs::read_to_string(path).map_err(|_| AppError::FailedToReadConfigFile)?;
-        fn empty_config() -> Value {
-            Value::Object(Map::new())
-        }
-        let mut value = serde_json::from_str(&json).unwrap_or_else(|_| empty_config());
-        if !value.is_object() {
-            value = empty_config()
-        }
-        Ok(value)
+    pub fn new(app: Weak<App>, value: Value) -> Config {
+        Config { app, value }
     }
 
     pub fn save(&self) -> Result<(), AppError> {
-        let path = Config::get_config_file_path()?;
         let json =
             serde_json::to_string(&self.value).map_err(|_| AppError::FailedToSerializeConfig)?;
-        fs::write(path, json).map_err(|_| AppError::FailedToWriteConfigFile)?;
-        Ok(())
+        self.app
+            .upgrade()
+            .ok_or_else(|| AppError::FailedToDereferenceApp)?
+            .storage
+            .write_config_file(&json)
     }
 
     fn get_directories_mut<'a>(&'a mut self) -> Result<&'a mut Value, AppError> {

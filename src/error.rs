@@ -8,9 +8,11 @@ pub enum AppError {
     FailedToWriteConfigFile,
     FailedToGetConfigDirectory,
     FailedToWriteOutputFile,
+    FailedToParseConfig,
+    FailedToDereferenceApp,
+    FailedToReadEnvironment,
     UnknownShell { shell_name: String },
     UndefinedPath,
-    CouldNotGetCurrentDirectory,
     CouldNotFindPathInGotoTable { path: String },
 }
 
@@ -23,11 +25,11 @@ impl AppError {
             AppError::FailedToWriteConfigFile => "Failed to write config file".to_string(),
             AppError::FailedToGetConfigDirectory => "Failed to get config directory".to_string(),
             AppError::FailedToWriteOutputFile => "Failed to write output file".to_string(),
+            AppError::FailedToParseConfig => "Failed to parse config file".to_string(),
+            AppError::FailedToDereferenceApp => "Failed to dereference app".to_string(),
+            AppError::FailedToReadEnvironment => "Failed to read from environment".to_string(),
             AppError::UnknownShell { shell_name } => format!("Unknown shell {}", shell_name.bold()),
             AppError::UndefinedPath => "No path provided".to_string(),
-            AppError::CouldNotGetCurrentDirectory => {
-                "Could not get the current directory".to_string()
-            }
             AppError::CouldNotFindPathInGotoTable { path } => {
                 format!("Could not find path {} in the goto table", path.bold())
             }
