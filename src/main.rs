@@ -12,6 +12,7 @@ mod environment;
 mod error;
 mod storage;
 mod tests;
+mod util;
 
 fn main() {
     if let Err(err) = run_with_error() {

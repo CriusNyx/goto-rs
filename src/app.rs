@@ -145,9 +145,8 @@ impl App {
                 Path::new(&self.environment.current_dir()?)
                     .file_name()
                     .and_then(|x| x.to_str().to_owned())
-                    .to_owned()
-                    .ok_or_else(|| AppError::FailedToReadEnvironment)
                     .map(str::to_owned)
+                    .ok_or(AppError::FailedToReadEnvironment)
             },
             Ok,
         )?;

@@ -2,7 +2,7 @@ use derive_more::Constructor;
 use serde_json::{Map, Value};
 use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
 
-use crate::{environment::Environment, error::AppError};
+use crate::{environment::Environment, error::AppError, util::AsStringOption};
 
 const CONFIG_FILE_NAME: &str = ".gotoConfig.json";
 const OUTPUT_FILE_PATH: &str = "/tmp/goto.output";
@@ -36,7 +36,7 @@ pub fn join_paths(vals: &[&str]) -> Result<String, AppError> {
     vals.iter()
         .fold(PathBuf::new(), |acc, el| acc.join(el))
         .to_str()
-        .map(str::to_owned)
+        .as_string()
         .ok_or_else(|| AppError::FailedToJoinPaths)
 }
 

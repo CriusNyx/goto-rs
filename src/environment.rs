@@ -1,4 +1,4 @@
-use crate::error::AppError;
+use crate::{error::AppError, util::AsStringResult};
 
 use derive_more::Constructor;
 use std::env::{self};
@@ -20,12 +20,10 @@ impl Environment for AppEnvironment {
 
     fn current_dir(&self) -> Result<String, AppError> {
         env::current_dir()
-            .map_err(|_| AppError::FailedToReadEnvironment)
-            .and_then(|x| {
-                x.to_str()
-                    .ok_or_else(|| AppError::FailedToReadEnvironment)
-                    .map(str::to_owned)
-            })
+            .map_err(|_| AppError::FailedToReadEnvironment)?
+            .to_str()
+            .ok_or(AppError::FailedToReadEnvironment)
+            .as_string()
     }
 }
 
