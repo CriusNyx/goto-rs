@@ -16,7 +16,6 @@ use std::{
 const CONFIG_FILE_NAME: &str = ".gotoConfig.json";
 const OUTPUT_FILE_PATH: &str = "/tmp/goto.output";
 
-/// Encapsulates platform logic so that it can be swapped out for testing.
 impl dyn Platform {
     /// Parse the config file on disk, or return an empty file if it's not valid.
     pub fn parse_config_file_or_create_empty(&self) -> Value {
@@ -38,6 +37,7 @@ impl dyn Platform {
     }
 }
 
+/// Encapsulates platform logic so that it can be swapped out for testing.
 pub trait Platform {
     /// Get a variable from the environment.
     fn var(&self, key: &str) -> Result<String, AppError>;
