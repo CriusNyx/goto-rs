@@ -5,26 +5,26 @@ use std::{cell::RefCell, path::Path, rc::Rc};
 use crate::{
     cli::{CLI, CLISubcommand},
     config::Config,
-    environment::{Environment, join_paths},
     error::AppError,
+    platform::{Platform, join_paths},
 };
 
 pub struct App {
-    pub environment: Box<dyn Environment>,
+    pub platform: Box<dyn Platform>,
     pub config: RefCell<Config>,
 }
 
 impl App {
-    pub fn new(environment: Box<dyn Environment>) -> Result<Rc<App>, AppError> {
-        let config = environment.parse_config_file_or_create_empty();
+    pub fn new(platform: Box<dyn Platform>) -> Result<Rc<App>, AppError> {
+        let config = platform.parse_config_file_or_create_empty();
         Ok(Rc::new_cyclic(|app| App {
-            environment,
+            platform,
             config: RefCell::new(Config::new(app.clone(), config)),
         }))
     }
 
     pub fn run(&self, cli: CLI) -> Result<(), AppError> {
-        self.environment.write_output_file("")?;
+        self.platform.write_output_file("")?;
 
         if let Some(vars) = cli.environment_variables {
             self.environment_variables(&vars)?;
@@ -65,7 +65,7 @@ impl App {
             let result = join_paths(&[&result, &rest])?;
             println!("{result}");
             if !mock {
-                self.environment.write_output_file(&result)?;
+                self.platform.write_output_file(&result)?;
             }
         } else {
             return Err(AppError::CouldNotFindPathInGotoTable { path: start });
@@ -133,10 +133,10 @@ impl App {
     ) -> Result<(), AppError> {
         let value = value
             .to_owned()
-            .map_or_else(|| self.environment.current_dir(), Ok)?;
+            .map_or_else(|| self.platform.current_dir(), Ok)?;
         let name = name.to_owned().map_or_else(
             || {
-                Path::new(&self.environment.current_dir()?)
+                Path::new(&self.platform.current_dir()?)
                     .file_name()
                     .and_then(|x| x.to_str().to_owned())
                     .map(str::to_owned)

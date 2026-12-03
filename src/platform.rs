@@ -16,7 +16,7 @@ use std::{
 const CONFIG_FILE_NAME: &str = ".gotoConfig.json";
 const OUTPUT_FILE_PATH: &str = "/tmp/goto.output";
 
-impl dyn Environment {
+impl dyn Platform {
     pub fn parse_config_file_or_create_empty(&self) -> Value {
         fn empty_config() -> Value {
             Value::Object(Map::new())
@@ -35,7 +35,7 @@ impl dyn Environment {
     }
 }
 
-pub trait Environment {
+pub trait Platform {
     fn var(&self, key: &str) -> Result<String, AppError>;
     fn current_dir(&self) -> Result<String, AppError>;
     fn read_config_file(&self) -> Result<String, AppError>;
@@ -44,9 +44,9 @@ pub trait Environment {
 }
 
 #[derive(Constructor)]
-pub struct AppEnvironment {}
+pub struct AppPlatform {}
 
-impl AppEnvironment {
+impl AppPlatform {
     fn get_config_file_path(&self) -> Result<String, AppError> {
         join_paths(&[&self.get_config_folder()?, CONFIG_FILE_NAME])
     }
@@ -62,7 +62,7 @@ impl AppEnvironment {
     }
 }
 
-impl Environment for AppEnvironment {
+impl Platform for AppPlatform {
     fn var(&self, key: &str) -> Result<String, AppError> {
         env::var(key).map_err(|_| AppError::FailedToReadEnvironment)
     }
@@ -91,17 +91,17 @@ impl Environment for AppEnvironment {
 }
 
 #[cfg(test)]
-pub struct TestEnvironment {
+pub struct TestPlatform {
     pub map: HashMap<String, String>,
     config: RefCell<String>,
     output: RefCell<String>,
 }
 
 #[cfg(test)]
-impl TestEnvironment {
+impl TestPlatform {
     #[cfg(test)]
-    pub fn new(map: HashMap<String, String>, config: RefCell<String>) -> Rc<TestEnvironment> {
-        TestEnvironment {
+    pub fn new(map: HashMap<String, String>, config: RefCell<String>) -> Rc<TestPlatform> {
+        TestPlatform {
             map,
             config,
             output: RefCell::new("".to_string()),
@@ -111,7 +111,7 @@ impl TestEnvironment {
 }
 
 #[cfg(test)]
-impl Environment for Rc<TestEnvironment> {
+impl Platform for Rc<TestPlatform> {
     fn var(&self, key: &str) -> Result<String, AppError> {
         self.map
             .get(key)

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::{app::App, cli::CLI, environment::TestEnvironment};
+    use crate::{app::App, cli::CLI, platform::TestPlatform};
 
     use serde_json::json;
     use std::{collections::HashMap, rc::Rc};
@@ -8,8 +8,8 @@ mod tests {
     fn create_test_app(
         config: &str,
         environment: HashMap<String, String>,
-    ) -> (Rc<App>, Rc<TestEnvironment>) {
-        let test_environment = TestEnvironment::new(environment, config.to_string().into());
+    ) -> (Rc<App>, Rc<TestPlatform>) {
+        let test_environment = TestPlatform::new(environment, config.to_string().into());
         let app = App::new(Box::new(test_environment.clone())).unwrap();
         (app, test_environment)
     }

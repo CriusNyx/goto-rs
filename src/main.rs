@@ -1,4 +1,4 @@
-use crate::{app::App, cli::CLI, environment::AppEnvironment, error::AppError};
+use crate::{app::App, cli::CLI, error::AppError, platform::AppPlatform};
 use clap::Parser;
 use colored::Colorize;
 use std::process::exit;
@@ -6,8 +6,8 @@ use std::process::exit;
 mod app;
 mod cli;
 mod config;
-mod environment;
 mod error;
+mod platform;
 mod tests;
 
 fn main() {
@@ -18,7 +18,7 @@ fn main() {
 }
 
 fn run_with_error() -> Result<(), AppError> {
-    let env = AppEnvironment::new();
+    let env = AppPlatform::new();
     let app = App::new(Box::new(env))?;
     let cli = CLI::parse();
     app.run(cli)

@@ -27,7 +27,7 @@ impl Config {
         self.app
             .upgrade()
             .ok_or_else(|| AppError::FailedToDereferenceApp)?
-            .environment
+            .platform
             .write_config_file(&json)
     }
 
