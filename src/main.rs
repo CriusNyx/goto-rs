@@ -18,8 +18,8 @@ fn main() {
 }
 
 fn run_with_error() -> Result<(), AppError> {
-    let env = AppPlatform::new();
-    let app = App::new(Box::new(env))?;
+    let platform = AppPlatform::new();
+    let app = App::new(Box::new(platform))?;
     let cli = CLI::parse();
     app.run(cli)
 }
