@@ -75,7 +75,12 @@ impl Config {
     /// Remove path for the key.
     pub fn remove_path_for_key(&mut self, key: &str) -> Result<(), AppError> {
         let directories = self.get_directories_map_mut()?;
-        directories.remove(key);
+        let removed = directories.remove(key);
+        if removed.is_none() {
+            return Err(AppError::CouldNotFindPathInGotoTable {
+                path: key.to_owned(),
+            });
+        }
         Ok(())
     }
 

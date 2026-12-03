@@ -21,5 +21,5 @@ fn run_with_error() -> Result<(), AppError> {
     let platform = AppPlatform::new();
     let app = App::new(Box::new(platform))?;
     let cli = CLI::parse();
-    app.run(cli)
+    app.run(&cli)
 }

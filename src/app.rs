@@ -28,39 +28,39 @@ impl App {
     }
 
     /// Run a command using the app.
-    pub fn run(&self, cli: CLI) -> Result<(), AppError> {
+    pub fn run(&self, cli: &CLI) -> Result<(), AppError> {
         // Clear the output file to be sure that shell script doesn't
         // pick it up if app short circuits.
         self.platform.write_output_file("")?;
 
         // Check for flags that should short circuit app evaluation.
         // Print environment variable shell command.
-        if let Some(vars) = cli.environment_variables {
+        if let Some(vars) = &cli.environment_variables {
             self.environment_variables(&vars)?;
             return Ok(());
         }
 
         // Print completions shell command.
-        if let Some(comp) = cli.completions {
+        if let Some(comp) = &cli.completions {
             self.completions(&comp)?;
             return Ok(());
         }
 
         // Interpret the sub command.
-        if let Some(subcommand) = cli.subcommand {
+        if let Some(subcommand) = &cli.subcommand {
             match subcommand {
                 // List all registered paths.
                 CLISubcommand::List => self.list()?,
                 // Add new path to config file.
                 CLISubcommand::Add { name, path } => self.add(&name, &path, cli.mock)?,
                 // Remove path from config file.
-                CLISubcommand::Remove { name } => self.remove(&name)?,
+                CLISubcommand::Remove { name } => self.remove(&name, cli.mock)?,
             };
             // Exit so that shells script does not perform CD.
             return Ok(());
         }
         // Resolve path from config, and write the output for shells script.
-        else if let Some(path) = cli.path {
+        else if let Some(path) = &cli.path {
             self.resolve(&path, cli.mock)?;
             return Ok(());
         }
@@ -200,7 +200,10 @@ impl App {
 
         // If mock print and exit.
         if mock {
-            println!("Add \"{name}\" \"{value}\" to the goto table.");
+            println!(
+                "{} \"{name}\" \"{value}\" to the goto table.",
+                "Add".green().bold()
+            );
             return Ok(());
         } else {
             // Modify the config file.
@@ -214,13 +217,22 @@ impl App {
     }
 
     /// Remove a path from the shell config.
-    fn remove(&self, name: &String) -> Result<(), AppError> {
+    fn remove(&self, name: &String, mock: bool) -> Result<(), AppError> {
         // Modify the config file.
         let mut config = self.config.borrow_mut();
 
-        config.remove_path_for_key(name)?;
-        config.save()?;
-
+        if mock {
+            if let Some(path) = config.resolve_path_for_key(name)? {
+                println!("{} \"{}\" \"{}\"", "Remove".bold().red(), name, path);
+            } else {
+                return Err(AppError::CouldNotFindPathInGotoTable {
+                    path: name.to_owned(),
+                });
+            }
+        } else {
+            config.remove_path_for_key(name)?;
+            config.save()?;
+        }
         Ok(())
     }
 }
