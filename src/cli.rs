@@ -26,6 +26,7 @@ pub struct CLI {
 }
 
 impl CLI {
+    /// Parse CLI arguments from string.
     #[cfg(test)]
     pub fn from_str(str: &str) -> CLI {
         let input = str.split(" ");

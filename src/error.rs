@@ -12,6 +12,7 @@ pub enum AppError {
     FailedToDereferenceApp,
     FailedToReadEnvironment,
     UnknownShell { shell_name: String },
+    NotYetImplemented,
     UndefinedPath,
     CouldNotFindPathInGotoTable { path: String },
 }
@@ -29,6 +30,9 @@ impl AppError {
             AppError::FailedToDereferenceApp => "Failed to dereference app".to_string(),
             AppError::FailedToReadEnvironment => "Failed to read from environment".to_string(),
             AppError::UnknownShell { shell_name } => format!("Unknown shell {}", shell_name.bold()),
+            AppError::NotYetImplemented => {
+                "This is not yet implemented. Harass me for this feature. >:3".to_string()
+            }
             AppError::UndefinedPath => "No path provided".to_string(),
             AppError::CouldNotFindPathInGotoTable { path } => {
                 format!("Could not find path {} in the goto table", path.bold())
