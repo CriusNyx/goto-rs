@@ -11,13 +11,16 @@ mod platform;
 mod tests;
 
 fn main() {
-    if let Err(err) = run_with_error() {
-        println!("{}", err.format_error().red());
-        exit(1);
+    match run_with_error() {
+        Ok(result) => println!("{}", result),
+        Err(err) => {
+            println!("{}", err.format_error().red());
+            exit(1);
+        }
     }
 }
 
-fn run_with_error() -> Result<(), AppError> {
+fn run_with_error() -> Result<String, AppError> {
     let platform = AppPlatform::new();
     let app = App::new(Box::new(platform))?;
     let cli = CLI::parse();

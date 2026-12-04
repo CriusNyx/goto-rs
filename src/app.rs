@@ -28,7 +28,7 @@ impl App {
     }
 
     /// Run a command using the app.
-    pub fn run(&self, cli: &CLI) -> Result<(), AppError> {
+    pub fn run(&self, cli: &CLI) -> Result<String, AppError> {
         // Clear the output file to be sure that shell script doesn't
         // pick it up if app short circuits.
         self.platform.write_output_file("")?;
@@ -36,33 +36,28 @@ impl App {
         // Check for flags that should short circuit app evaluation.
         // Print environment variable shell command.
         if let Some(vars) = &cli.environment_variables {
-            self.environment_variables(&vars)?;
-            return Ok(());
+            return self.environment_variables(&vars);
         }
 
         // Print completions shell command.
         if let Some(comp) = &cli.completions {
-            self.completions(&comp)?;
-            return Ok(());
+            return self.completions(&comp);
         }
 
         // Interpret the sub command.
         if let Some(subcommand) = &cli.subcommand {
-            match subcommand {
+            return match subcommand {
                 // List all registered paths.
-                CLISubcommand::List => self.list()?,
+                CLISubcommand::List => self.list(),
                 // Add new path to config file.
-                CLISubcommand::Add { name, path } => self.add(&name, &path, cli.mock)?,
+                CLISubcommand::Add { name, path } => self.add(&name, &path, cli.mock),
                 // Remove path from config file.
-                CLISubcommand::Remove { name } => self.remove(&name, cli.mock)?,
+                CLISubcommand::Remove { name } => self.remove(&name, cli.mock),
             };
-            // Exit so that shells script does not perform CD.
-            return Ok(());
         }
         // Resolve path from config, and write the output for shells script.
         else if let Some(path) = &cli.path {
-            self.resolve(&path, cli.mock)?;
-            return Ok(());
+            return self.resolve(&path, cli.mock);
         }
         // The user passed an invalid command.
         else {
@@ -71,10 +66,11 @@ impl App {
     }
 
     /// Resolve the path from the config, and provide it for the shell script.
-    fn resolve(&self, path: &str, mock: bool) -> Result<(), AppError> {
+    fn resolve(&self, path: &str, mock: bool) -> Result<String, AppError> {
         // Split the input path into parts to be interpreted.
         let mut base: String = path.to_string();
         let mut rest: String = "".to_string();
+        let mut output: String = "".to_string();
 
         // Check if there is a / in the parts, and if there is split them after the first slash.
         let regex = regex!("([^\\/]*)\\/(.*)");
@@ -93,7 +89,7 @@ impl App {
 
             // If mock mode, print the output to the console instead of jumping.
             if mock {
-                println!("{result}");
+                output = result.to_owned();
             }
 
             // If not mock write the result to the output file for the shell script to find.
@@ -104,11 +100,11 @@ impl App {
             // Report an error.
             return Err(AppError::CouldNotFindPathInGotoTable { path: base });
         }
-        Ok(())
+        Ok(output)
     }
 
     /// Print shell command to register environment variables.
-    fn environment_variables(&self, shell: &str) -> Result<(), AppError> {
+    fn environment_variables(&self, shell: &str) -> Result<String, AppError> {
         match shell {
             "fish" => self.fish_environment_variables(),
             "bash" | "sh" => Err(AppError::NotYetImplemented),
@@ -119,29 +115,34 @@ impl App {
     }
 
     /// Print environment variables for fish shell.
-    fn fish_environment_variables(&self) -> Result<(), AppError> {
+    fn fish_environment_variables(&self) -> Result<String, AppError> {
         let mut config = self.config.borrow_mut();
 
         let entires = config.list()?;
 
-        entires.iter().for_each(|entry| {
-            println!("set -gx {} \"{}\"", entry.key.to_uppercase(), entry.path);
-        });
+        let mut output = vec![];
 
-        Ok(())
+        entires.iter().for_each(|entry| {
+            output.push(
+                format!("set -gx {} \"{}\"", entry.key.to_uppercase(), entry.path).to_owned(),
+            );
+        });
+        Ok(output.join("\n"))
     }
 
     /// Print shell command to register shell completions.
-    fn completions(&self, shell: &str) -> Result<(), AppError> {
+    fn completions(&self, shell: &str) -> Result<String, AppError> {
         match shell {
             "fish" => self.fish_completions(),
             "bash" | "sh" => Err(AppError::NotYetImplemented),
-            _ => panic!("Not a known shell {shell}"),
+            _ => Err(AppError::UnknownShell {
+                shell_name: shell.to_owned(),
+            }),
         }
     }
 
     /// Print shell completions for fish shell.
-    fn fish_completions(&self) -> Result<(), AppError> {
+    fn fish_completions(&self) -> Result<String, AppError> {
         let mut config = self.config.borrow_mut();
 
         let keys = config
@@ -150,28 +151,29 @@ impl App {
             .map(|x| x.key.to_owned())
             .collect::<Vec<_>>();
 
-        println!("add remove list {}", keys.join(" "));
-        Ok(())
+        Ok(format!("add remove list {}", keys.join(" ")).to_owned())
     }
 
     /// List all registered paths in config.
-    fn list(&self) -> Result<(), AppError> {
+    fn list(&self) -> Result<String, AppError> {
         let mut config = self.config.borrow_mut();
 
         let list = config.list()?;
 
         let width = list.iter().map(|x| x.key.len()).max().unwrap_or_default() + 1;
 
+        let mut output = vec![];
+
         list.iter().for_each(|item| {
-            println!(
+            output.push(format!(
                 "{:<width$} {}",
                 item.key.green().bold(),
                 item.path.green(),
                 width = width
-            );
+            ));
         });
 
-        Ok(())
+        Ok(output.join("\n"))
     }
 
     /// Add new path to config.
@@ -180,7 +182,7 @@ impl App {
         name: &Option<String>,
         value: &Option<String>,
         mock: bool,
-    ) -> Result<(), AppError> {
+    ) -> Result<String, AppError> {
         // Load the value from from CLI args, or resolve it from the environment.
         let value = value
             .to_owned()
@@ -200,11 +202,10 @@ impl App {
 
         // If mock print and exit.
         if mock {
-            println!(
+            return Ok(format!(
                 "{} \"{name}\" \"{value}\" to the goto table.",
                 "Add".green().bold()
-            );
-            return Ok(());
+            ));
         } else {
             // Modify the config file.
             let mut config = self.config.borrow_mut();
@@ -212,18 +213,23 @@ impl App {
             config.set_path_for_key(&name, &value)?;
             config.save()?;
 
-            return Ok(());
+            return Ok("".to_owned());
         }
     }
 
     /// Remove a path from the shell config.
-    fn remove(&self, name: &String, mock: bool) -> Result<(), AppError> {
+    fn remove(&self, name: &String, mock: bool) -> Result<String, AppError> {
         // Modify the config file.
         let mut config = self.config.borrow_mut();
 
         if mock {
             if let Some(path) = config.resolve_path_for_key(name)? {
-                println!("{} \"{}\" \"{}\"", "Remove".bold().red(), name, path);
+                return Ok(format!(
+                    "{} \"{}\" \"{}\"",
+                    "Remove".bold().red(),
+                    name,
+                    path
+                ));
             } else {
                 return Err(AppError::CouldNotFindPathInGotoTable {
                     path: name.to_owned(),
@@ -233,6 +239,6 @@ impl App {
             config.remove_path_for_key(name)?;
             config.save()?;
         }
-        Ok(())
+        Ok("".to_owned())
     }
 }
