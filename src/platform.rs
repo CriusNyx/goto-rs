@@ -137,6 +137,7 @@ impl Platform for Rc<TestPlatform> {
     fn current_dir(&self) -> Result<String, AppError> {
         Ok("/tests".to_owned())
     }
+
     fn read_config_file(&self) -> Result<String, AppError> {
         Ok(self.config.borrow().to_owned())
     }
