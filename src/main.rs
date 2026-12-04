@@ -1,4 +1,4 @@
-use crate::{app::App, cli::CLI, error::AppError, platform::AppPlatform};
+use crate::{app::App, cli::CLI, platform::AppPlatform};
 use clap::Parser;
 use colored::Colorize;
 use std::process::exit;
